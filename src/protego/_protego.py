@@ -34,6 +34,17 @@ _HOST_DIRECTIVE = {"host"}
 # Directives that apply to the whole site rather than to a record group.
 _SITE_WIDE_DIRECTIVES = _SITEMAP_DIRECTIVE | _HOST_DIRECTIVE
 
+# Directives that, per RFC 9309 section 2.2.4, must not interfere with the
+# parsing of a record group (a run of User-agent lines and their Allow/
+# Disallow rules): seeing one of these between two User-agent lines must not
+# end the run. Request-rate, Visit-time and unknown directives are
+# deliberately left out: unlike Crawl-delay, Sitemap and Host, real-world
+# robots.txt files commonly place a distinct Request-rate/Visit-time line
+# right after each User-agent line to mean it only for that one, so treating
+# them as non-interfering would merge such intentionally separate groups
+# (see test_request_rate).
+_NON_GROUP_ENDING_DIRECTIVES = _SITE_WIDE_DIRECTIVES | _CRAWL_DELAY_DIRECTIVE
+
 _ALL_DIRECTIVES = (
     _DISALLOW_DIRECTIVE
     | _ALLOW_DIRECTIVE
@@ -166,9 +177,8 @@ class Protego:
             ):
                 current_rule_sets = []
 
-            # Sitemap and Host are site-wide directives and don't matter for
-            # record grouping.
-            if field not in _SITE_WIDE_DIRECTIVES:
+            # Crawl-delay, Sitemap and Host don't matter for record grouping.
+            if field not in _NON_GROUP_ENDING_DIRECTIVES:
                 previous_rule_field = field
 
             # Ignore rules with no value part (e.g. "Disallow: ", "Allow: ").
